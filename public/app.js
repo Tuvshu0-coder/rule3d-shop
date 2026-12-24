@@ -7,7 +7,7 @@ const save = (k, v) => { try { localStorage.setItem('r3d-' + k, JSON.stringify(v
 // Set only by pages/demo.js, where the shop lives in a subfolder and has no server.
 const BASE = window.BASE || '', api = window.demoApi || ((...a) => fetch(...a));
 const put = (sel, h) => { $(sel).innerHTML = BASE ? h.replace(/(href|src)="\//g, `$1="${BASE}/`) : h; };
-const here = () => decodeURI(location.pathname).slice(BASE.length).replace(/(.)\/$/, '$1') || '/';
+const here = () => decodeURI(location.pathname).slice(BASE.length).replace(/\/index\.html$/, '/').replace(/(.)\/$/, '$1') || '/';
 let P = [], SHIPPING = 0;
 let cart = store('cart', {}), wish = store('wish', []), seen = store('seen', []);
 const by = id => P.find(p => p.id === id);

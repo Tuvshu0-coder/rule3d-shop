@@ -1,0 +1,20 @@
+<!doctype html><html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rule3D админ</title>
+<style>body{font:14px/1.5 Arial,sans-serif;margin:0;color:#121212}header{background:#000;color:#fff;padding:12px 24px}main{padding:24px}h2{border-bottom:2px solid #b30000;padding-bottom:6px}.w{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:900px}td,th{border:1px solid #ddd;padding:8px;text-align:left;vertical-align:top;white-space:pre-line}th{background:#f7f7f7}select{padding:6px}#msg{color:#b30000}</style>
+<header><b>Rule3D — админ</b></header><main><p id="msg" role="status"></p><h2>Захиалга</h2><div class="w"><table id="o"></table></div><h2>Мессеж, 3D принт хүсэлт</h2><div class="w"><table id="m"></table></div></main>
+<script>
+const $=s=>document.querySelector(s), money=n=>n.toLocaleString('en-US')+' ₮', when=s=>new Date(s).toLocaleString('sv-SE').slice(0,16);
+const row=(t,cells,th)=>{const r=t.insertRow();for(const c of cells){const d=document.createElement(th?'th':'td');d.append(c);r.append(d)}};
+async function load(){
+  const r=await fetch('/api/admin'); if(!r.ok) return $('#msg').textContent='Ачаалж чадсангүй.';
+  const d=await r.json(); $('#o').replaceChildren(); $('#m').replaceChildren();
+  row($('#o'),['Дугаар','Огноо','Хэрэглэгч','Хаяг','Бараа','Нийт','Төлөв'],1);
+  for(const o of d.orders){
+    const s=document.createElement('select'); s.setAttribute('aria-label','Төлөв '+o.id); for(const x of d.statuses) s.add(new Option(x,x,false,x===o.status)); s.disabled=o.status==='Цуцлагдсан';
+    s.onchange=async()=>{ if(s.value==='Цуцлагдсан'&&!confirm(o.id+' захиалгыг цуцлах уу? Буцаах боломжгүй.')) return s.value=o.status;
+      const r=await fetch('/api/admin/status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:o.id,status:s.value})}); $('#msg').textContent=r.ok?o.id+' шинэчлэгдлээ.':(await r.json()).error; load(); };
+    row($('#o'),[o.id,when(o.created),o.name+'\n'+o.phone,o.address+(o.note?'\n— '+o.note:''),o.items.map(i=>i.qty+' × '+i.name).join('\n'),money(o.total),s]);
+  }
+  row($('#m'),['Огноо','Төрөл','Нэр','Утас','Мессеж'],1); for(const m of d.messages) row($('#m'),[when(m.created),m.type,m.name,m.phone,m.message]);
+}
+load();
+</script></html>

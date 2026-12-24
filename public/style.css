@@ -57,3 +57,4 @@ footer{background:var(--grey);margin-top:50px}.cols{display:grid;grid-template-c
 .line{grid-template-columns:80px 1fr;gap:10px 14px}.line .step{grid-column:2;justify-self:start}.line>b{grid-column:2;text-align:left}.big img{min-height:0}.prod h1{font-size:21px}.end .btn{width:100%}.legal .wrap{padding-right:80px}}
 @media(max-width:350px){.logo{font-size:32px}.icons{gap:9px}.head{padding-left:15px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.snow{display:none}}
+.demo{margin:0;padding:6px 15px;background:#549eb2;color:#000;text-align:center;font:700 13px/1.5 Arial,sans-serif}

@@ -4,6 +4,10 @@ const money = n => n.toLocaleString('en-US') + ' ₮';
 const icon = n => `<svg><use href="#i-${n}"/></svg>`;
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('r3d-' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem('r3d-' + k, JSON.stringify(v)); } catch { /* private mode: keep going in memory */ } };
+// Set only by pages/demo.js, where the shop lives in a subfolder and has no server.
+const BASE = window.BASE || '', api = window.demoApi || ((...a) => fetch(...a));
+const put = (sel, h) => { $(sel).innerHTML = BASE ? h.replace(/(href|src)="\//g, `$1="${BASE}/`) : h; };
+const here = () => decodeURI(location.pathname).slice(BASE.length).replace(/(.)\/$/, '$1') || '/';
 let P = [], SHIPPING = 0;
 let cart = store('cart', {}), wish = store('wish', []), seen = store('seen', []);
 const by = id => P.find(p => p.id === id);
@@ -103,14 +107,14 @@ function badge() { const n = lines().reduce((s, l) => s + l.qty, 0); $('#count')
 let tid; function toast(m) { $('#toast').textContent = m; $('#toast').className = 'on'; clearTimeout(tid); tid = setTimeout(() => $('#toast').className = '', 2600); }
 
 function render(keep) {
-  const u = new URL(location), path = decodeURI(u.pathname).replace(/(.)\/$/, '$1');
+  const u = new URL(location), path = here();
   const r = path.startsWith('/product/') ? product(path.slice(9)) : Object.hasOwn(ROUTES, path) ? ROUTES[path](u.searchParams) : missing();
-  $('#main').innerHTML = r.html; document.title = (r.t ? r.t + ' — ' : '') + 'Rule3D' + (r.t ? '' : ' — Аниме, манга, 3D фигурын онлайн дэлгүүр');
+  put('#main', r.html); document.title = (r.t ? r.t + ' — ' : '') + 'Rule3D' + (r.t ? '' : ' — Аниме, манга, 3D фигурын онлайн дэлгүүр');
   $('.search input').value = u.searchParams.get('q') || '';
   for (const a of document.querySelectorAll('#nav a')) { const h = new URL(a.href); a.toggleAttribute('aria-current', h.pathname === u.pathname && decodeURIComponent(h.search) === decodeURIComponent(u.search)); }
   if (!keep) { scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }
 }
-const go = h => { history.pushState(null, '', h); render(); };
+const go = h => { history.pushState(null, '', String(h).startsWith('/') ? BASE + h : h); render(); };
 addEventListener('popstate', () => render());
 
 document.addEventListener('click', e => {
@@ -125,13 +129,13 @@ document.addEventListener('click', e => {
   if (act === 'wish') {
     wish = wish.includes(id) ? wish.filter(i => i !== id) : [id, ...wish]; save('wish', wish);
     for (const x of document.querySelectorAll(`[data-act=wish][data-id="${id}"]`)) x.setAttribute('aria-pressed', wish.includes(id));
-    toast(wish.includes(id) ? 'Хадгаллаа ♥' : 'Хадгалснаас хаслаа'); if (location.pathname === '/wishlist') render(true);
+    toast(wish.includes(id) ? 'Хадгаллаа ♥' : 'Хадгалснаас хаслаа'); if (here() === '/wishlist') render(true);
   }
   if (act === 'del') { setCart(id, 0); render(true); }
   if (act === 'plus' || act === 'minus') {
     const box = b.parentElement, pid = box.dataset.id, out = box.querySelector('output'), n = +out.value + (act === 'plus' ? 1 : -1);
     if (n > by(pid).stock) return toast(`Үлдэгдэл ${by(pid).stock} ширхэг байна`);
-    if (location.pathname === '/cart') { setCart(pid, n); render(true); $(`.step[data-id="${pid}"] [data-act=${act}]`)?.focus(); } else if (n > 0) out.value = n;
+    if (here() === '/cart') { setCart(pid, n); render(true); $(`.step[data-id="${pid}"] [data-act=${act}]`)?.focus(); } else if (n > 0) out.value = n;
   }
   if (act === 'add' || act === 'buy') {
     const ok = setCart(id, (cart[id] || 0) + +$('.prod output').value);
@@ -141,7 +145,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (e.target.id === 'sort') { const u = new URL(location); u.searchParams.set('sort', e.target.value); go(u); } });
 
 async function load() {
-  const r = await fetch('/api/products'); if (!r.ok) throw new Error('products ' + r.status);
+  const r = await api('/api/products'); if (!r.ok) throw new Error('products ' + r.status);
   const d = await r.json(); P = d.products; SHIPPING = d.shipping;
   for (const [id, q] of Object.entries(cart)) setCart(id, q); badge();
 }
@@ -153,20 +157,20 @@ document.addEventListener('submit', async e => {
   try {
     if (kind === 'order') v.items = lines().map(l => ({ id: l.p.id, qty: l.qty }));
     if (kind === 'print') v.type = 'print';
-    const r = await fetch({ order: '/api/orders', track: '/api/track' }[kind] || '/api/messages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(v) });
+    const r = await api({ order: '/api/orders', track: '/api/track' }[kind] || '/api/messages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(v) });
     const d = await r.json(); if (!r.ok) { if (r.status === 409) await load(); return fail(d.error); }
     if (kind === 'track') $('#result').innerHTML = `<h2>${esc(d.id)}</h2><p class="catch">${esc(d.status)}</p><ul>${d.items.map(i => `<li>${esc(i.name)} × ${i.qty}</li>`).join('')}</ul><p>Нийт: <b>${money(d.total)}</b></p>`;
     else if (kind === 'order') { cart = {}; save('cart', cart); badge(); done('Захиалга бүртгэгдлээ!', `<p>Захиалгын дугаар</p><p class="num">${esc(d.id)}</p><p>Нийт дүн: <b>${money(d.total)}</b></p><p>Төлбөрийн QPay нэхэмжлэхийг таны утсанд илгээнэ. Дугаараа хадгалаарай, захиалгаа хянахад хэрэгтэй.</p><p class="more"><a class="btn" href="/track?id=${esc(d.id)}">Захиалга хянах</a></p>`); load().catch(() => {}); }
     else done('Хүсэлтийг хүлээн авлаа', '<p>Бид удахгүй утсаар холбогдоно. Баярлалаа!</p><p class="more"><a class="btn" href="/">Нүүр хуудас руу</a></p>');
   } catch { fail('Сервертэй холбогдож чадсангүй. Дахин оролдоно уу.'); } finally { btn.disabled = false; }
 });
-const done = (t, h) => { $('#main').innerHTML = page(t, h, 'narrow done').html; scrollTo(0, 0); $('#main').focus({ preventScroll: true }); };
+const done = (t, h) => { put('#main', page(t, h, 'narrow done').html); scrollTo(0, 0); $('#main').focus({ preventScroll: true }); };
 
 const sub = c => c ? `<ul>${c.map(([t, h]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul>` : '';
-$('#nav').innerHTML = NAV.map(([t, h, c]) => `<div${c ? ' class="has"' : ''}><a href="${h}">${t}</a>${sub(c)}</div>`).join('');
-$('#menulist').innerHTML = NAV.map(([t, h, c]) => `<a href="${h}">${t}</a>${sub(c)}`).join('') + '<a href="/print">3D ПРИНТ ЗАХИАЛАХ</a><a href="/contact">ХОЛБОО БАРИХ</a>';
-$('#hash').innerHTML = HASH.map(t => `<a href="/shop?tag=${encodeURIComponent(t)}">#${t}</a>`).join('');
-$('#foot').innerHTML = `<div class="wrap cols">${[['Бараа', Object.entries(CATS).map(([k, v]) => [v, '/shop?cat=' + k])], ['Мэдээлэл', [['Хайлт', '/shop'], ['3D принт захиалах', '/print'], ['Захиалга хянах', '/track'], ['Түгээмэл асуулт', '/faq'], ['Холбоо барих', '/contact']]], ['Rule3D', [['Бидний тухай', '/about'], ['Хямдрал', '/shop?sale=1'], ['Урьдчилсан захиалга', '/shop?pre=1'], ['Dragon Ball', '/shop?tag=Dragon Ball']]]].map(([t, l]) => `<div><h2>${t}</h2>${l.map(([a, h]) => `<a href="${h}">${a}</a>`).join('')}</div>`).join('')}<div><h2>Асуух зүйл байна уу?</h2><p>Бид хурдан хариулна.</p><a class="btn dark sm" href="/contact">Бичих ›</a></div></div><div class="legal"><div class="wrap"><span>© 2026, Rule3D. Бүх эрх хуулиар хамгаалагдсан.</span><b>QPay</b></div></div>`;
+put('#nav', NAV.map(([t, h, c]) => `<div${c ? ' class="has"' : ''}><a href="${h}">${t}</a>${sub(c)}</div>`).join(''));
+put('#menulist', NAV.map(([t, h, c]) => `<a href="${h}">${t}</a>${sub(c)}`).join('') + '<a href="/print">3D ПРИНТ ЗАХИАЛАХ</a><a href="/contact">ХОЛБОО БАРИХ</a>');
+put('#hash', HASH.map(t => `<a href="/shop?tag=${encodeURIComponent(t)}">#${t}</a>`).join(''));
+put('#foot', `<div class="wrap cols">${[['Бараа', Object.entries(CATS).map(([k, v]) => [v, '/shop?cat=' + k])], ['Мэдээлэл', [['Хайлт', '/shop'], ['3D принт захиалах', '/print'], ['Захиалга хянах', '/track'], ['Түгээмэл асуулт', '/faq'], ['Холбоо барих', '/contact']]], ['Rule3D', [['Бидний тухай', '/about'], ['Хямдрал', '/shop?sale=1'], ['Урьдчилсан захиалга', '/shop?pre=1'], ['Dragon Ball', '/shop?tag=Dragon Ball']]]].map(([t, l]) => `<div><h2>${t}</h2>${l.map(([a, h]) => `<a href="${h}">${a}</a>`).join('')}</div>`).join('')}<div><h2>Асуух зүйл байна уу?</h2><p>Бид хурдан хариулна.</p><a class="btn dark sm" href="/contact">Бичих ›</a></div></div><div class="legal"><div class="wrap"><span>© 2026, Rule3D. Бүх эрх хуулиар хамгаалагдсан.</span><b>QPay</b></div></div>`);
 addEventListener('scroll', () => $('#top').classList.toggle('on', scrollY > 500), { passive: true });
 
 load().then(() => render(), () => { $('#main').innerHTML = page('Уучлаарай', '<p class="empty">Барааны мэдээлэл ачаалж чадсангүй. Хуудсаа дахин ачаална уу.</p>').html; });

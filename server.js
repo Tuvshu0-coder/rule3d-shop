@@ -57,7 +57,7 @@ function createOrder(b) {
       return { id, name: p.name, price: p.price, qty };
     });
     const total = items.reduce((s, i) => s + i.price * i.qty, SHIPPING);
-    let id; do id = 'R3D-' + randomInt(100000, 1000000); while (db.prepare('SELECT 1 FROM orders WHERE id=?').get(id));
+    let id; do id = 'SD-' + randomInt(100000, 1000000); while (db.prepare('SELECT 1 FROM orders WHERE id=?').get(id));
     db.prepare('INSERT INTO orders VALUES(?,?,?,?,?,?,?,?,?)').run(id, new Date().toISOString(), name, phone, address, note, JSON.stringify(items), total, STATUSES[0]);
     for (const i of items) addSold.run(i.id, i.qty);
     return { id, total, status: STATUSES[0] };
@@ -95,7 +95,7 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x'), path = decodeURIComponent(url.pathname), route = req.method + ' ' + path;
   const json = (v, code = 200) => { res.writeHead(code, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' }); res.end(JSON.stringify(v)); };
   if (path === '/admin' || path.startsWith('/api/admin')) {
-    if (!isAdmin(req)) { limit(req, 'login', 20); res.writeHead(401, { 'www-authenticate': 'Basic realm="Rule3D admin"' }); return res.end('Нэвтрэх шаардлагатай'); }
+    if (!isAdmin(req)) { limit(req, 'login', 20); res.writeHead(401, { 'www-authenticate': 'Basic realm="Stardust admin"' }); return res.end('Нэвтрэх шаардлагатай'); }
     if (route === 'GET /admin') { res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }); return res.end(await readFile(join(ROOT, 'admin.html'))); }
     if (route === 'GET /api/admin') return json({ statuses: STATUSES, orders: db.prepare('SELECT * FROM orders ORDER BY created DESC LIMIT 500').all().map(o => ({ ...o, items: JSON.parse(o.items) })), messages: db.prepare('SELECT * FROM messages ORDER BY id DESC LIMIT 500').all() });
     if (route === 'POST /api/admin/status') { const b = await body(req); setStatus(String(b.id), b.status); return json({ ok: true }); }
@@ -129,5 +129,5 @@ export const server = http.createServer((req, res) => handle(req, res).catch(e =
   if (!known) console.error(e);
   res.writeHead(known ? e.code || 400 : 500, { 'content-type': TYPES['.json'] });
   res.end(JSON.stringify({ error: e instanceof Bad ? e.message : 'Алдаа гарлаа. Дахин оролдоно уу.' }));
-})).listen(PORT, () => console.log(`Rule3D: http://localhost:${server.address().port}  (админ: /admin, нууц үг: ${process.env.ADMIN_PASSWORD ? 'ADMIN_PASSWORD' : PW_FILE})`));
+})).listen(PORT, () => console.log(`Stardust: http://localhost:${server.address().port}  (админ: /admin, нууц үг: ${process.env.ADMIN_PASSWORD ? 'ADMIN_PASSWORD' : PW_FILE})`));
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `${PORT} порт завгүй байна. Өөр PORT сонгоно уу.` : e); process.exit(1); });

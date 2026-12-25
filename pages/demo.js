@@ -23,6 +23,6 @@ window.demoApi = async (url, opt) => {
     items.push({ id, name: p.name, qty, price: p.price });
   }
   if (!items.length) return reply({ error: 'Сагс хоосон байна.' }, 400);
-  const o = { id: 'R3D-' + (100000 + Math.floor(Math.random() * 900000)), phone, items, status: '__STATUS__', total: items.reduce((s, i) => s + i.price * i.qty, SHIPPING) };
+  const o = { id: 'SD-' + (100000 + Math.floor(Math.random() * 900000)), phone, items, status: '__STATUS__', total: items.reduce((s, i) => s + i.price * i.qty, SHIPPING) };
   set('orders', [...orders, o]); return reply(o, 201);
 };

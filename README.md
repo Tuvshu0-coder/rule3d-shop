@@ -1,4 +1,4 @@
-# Rule3D онлайн дэлгүүр
+# Stardust онлайн дэлгүүр
 
 **Ажиллуулах:** `start.bat` дээр хоёр дарна (Node.js 22.13+ хэрэгтэй) → http://localhost:3000
 **Админ:** http://localhost:3000/admin — нэр `admin`, нууц үг `data/admin-password.txt` файлд (эхний удаа ажиллахад үүснэ).
